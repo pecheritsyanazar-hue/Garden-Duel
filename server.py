@@ -64,6 +64,9 @@ class H(BaseHTTPRequestHandler):
   if urlsplit(self.path).path!='/':self.send_error(404);return
   self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers()
  def do_GET(self):
+  if urlsplit(self.path).path=='/characters.png':
+   with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'file_00000000b51c820a9bfaa9c5c1d85d47.png'),'rb') as file:b=file.read()
+   self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
   if urlsplit(self.path).path!='/':self.send_error(404);return
   self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(open('index.html','rb').read())
  def do_POST(self):
