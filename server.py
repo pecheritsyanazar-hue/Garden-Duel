@@ -4,6 +4,7 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 rooms={}
 lock=threading.Lock()
 cost=[[100,50,75,175,200,125,50,150],[50,75,125,100,250,60,180,150]]
+recharge=[[7.5,7.5,30,7.5,7.5,7.5,7.5,30],[5,8,12,10,30,8,20,15]]
 hp=[[100,80,450,100,100,120,70,650],[100,200,400,100,850,120,550,300]]
 def tick(s):
  now=time.monotonic()
@@ -94,7 +95,7 @@ class H(BaseHTTPRequestHandler):
      if not s['ready'] or s['winner'] or not(0<=k<8 and 0<=x<9 and 0<=row<5):return self.send({'error':'Нельзя поставить'})
      if s['money'][side]<cost[side][k] or s['cool'][side][k]>0:return self.send({'error':'Недостаточно ресурсов или перезарядка'})
      if side==0 and any(p['x']==x and p['row']==row for p in s['p']):return self.send({'error':'Клетка занята'})
-     s['money'][side]-=cost[side][k];s['cool'][side][k]=3
+     s['money'][side]-=cost[side][k];s['cool'][side][k]=recharge[side][k]
      s['z' if side else 'p'].append(dict(k=k,x=8.8 if side else x,row=row,hp=hp[side][k]))
     return self.send(dict(ready=s['ready'],winner=s['winner'],money=list(map(int,s['money'])),cd=s['cool'][side],p=s['p'],z=s['z'],shots=s['shots'],suns=s['suns'],brains=s['brains'],time=int(s['elapsed'])))
   except Exception:self.send({'error':'Ошибка запроса'})
