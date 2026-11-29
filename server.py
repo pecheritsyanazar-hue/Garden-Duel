@@ -1,4 +1,5 @@
 import os,json,time,secrets,threading
+from urllib.parse import urlsplit
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 rooms={}
 lock=threading.Lock()
@@ -29,12 +30,15 @@ def loop():
 class H(BaseHTTPRequestHandler):
  def send(self,obj):
   b=json.dumps(obj).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
+ def do_HEAD(self):
+  if urlsplit(self.path).path!='/':self.send_error(404);return
+  self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers()
  def do_GET(self):
-  if self.path!='/':self.send_error(404);return
+  if urlsplit(self.path).path!='/':self.send_error(404);return
   self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(open('index.html','rb').read())
  def do_POST(self):
   try:
-   if self.path!='/api':self.send_error(404);return
+   if urlsplit(self.path).path!='/api':self.send_error(404);return
    a=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
    with lock:
     action=a.get('action');code=a.get('code','').upper()
