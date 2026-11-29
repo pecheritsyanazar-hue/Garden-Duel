@@ -17,8 +17,19 @@ def tick(s):
   if targets: targets[0]['hp']-=dt*25
   else: z['x']-=dt*([.18,.15,.12,.35,.08,.2,.12,.2][z['k']])
  for p in s['p']:
+  p['shot']=max(0,p.get('shot',0)-dt)
   targets=[z for z in s['z'] if z['row']==p['row'] and z['x']>=p['x']-.4]
-  if targets: min(targets,key=lambda z:z['x'])['hp']-=dt*[25,0,0,30,50,35,18,0][p['k']]
+  damage=[18,0,0,16,12,22,10,0][p['k']]
+  if targets and damage and p['shot']<=0:
+   p['shot']=1.5
+   for j in range(2 if p['k']==4 else 1):
+    s['shots'].append(dict(x=p['x']+.3-j*.22,row=p['row'],k=p['k'],damage=damage))
+ for q in s['shots'][:]:
+  old=q['x'];q['x']+=dt*4
+  targets=[z for z in s['z'] if z['row']==q['row'] and old-.2<=z['x']<=q['x']+.2]
+  if targets:
+   min(targets,key=lambda z:z['x'])['hp']-=q['damage'];s['shots'].remove(q)
+  elif q['x']>9.5:s['shots'].remove(q)
  s['p']=[p for p in s['p'] if p['hp']>0];s['z']=[z for z in s['z'] if z['hp']>0]
  if any(z['x']<-.5 for z in s['z']):s['winner']='zombies'
  elif s['elapsed']>=600:s['winner']='plants'
@@ -44,7 +55,7 @@ class H(BaseHTTPRequestHandler):
     action=a.get('action');code=a.get('code','').upper()
     if action=='create':
      code=secrets.token_hex(3).upper();token=secrets.token_hex(16)
-     rooms[code]=dict(tokens=[token],ready=False,winner=None,money=[250,250],cool=[[0]*8,[0]*8],p=[],z=[],elapsed=0,last=time.monotonic())
+     rooms[code]=dict(tokens=[token],ready=False,winner=None,money=[250,250],cool=[[0]*8,[0]*8],p=[],z=[],shots=[],elapsed=0,last=time.monotonic())
      return self.send(dict(code=code,side=0,token=token))
     s=rooms.get(code)
     if not s:return self.send({'error':'Комната не найдена'})
@@ -61,7 +72,7 @@ class H(BaseHTTPRequestHandler):
      if side==0 and any(p['x']==x and p['row']==row for p in s['p']):return self.send({'error':'Клетка занята'})
      s['money'][side]-=cost[side][k];s['cool'][side][k]=3
      s['z' if side else 'p'].append(dict(k=k,x=8.8 if side else x,row=row,hp=hp[side][k]))
-    return self.send(dict(ready=s['ready'],winner=s['winner'],money=list(map(int,s['money'])),cd=s['cool'][side],p=s['p'],z=s['z'],time=int(s['elapsed'])))
+    return self.send(dict(ready=s['ready'],winner=s['winner'],money=list(map(int,s['money'])),cd=s['cool'][side],p=s['p'],z=s['z'],shots=s['shots'],time=int(s['elapsed'])))
   except Exception:self.send({'error':'Ошибка запроса'})
 threading.Thread(target=loop,daemon=True).start()
 ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT',10000))),H).serve_forever()
