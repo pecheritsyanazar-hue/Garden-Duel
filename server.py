@@ -10,12 +10,18 @@ def tick(s):
  if not s['ready'] or s['winner']: return
  dt=min(now-s['last'],2);s['last']=now;s['elapsed']+=dt
  for i in range(2):
-  s['money'][i]+=dt*10 if i==1 else 0
+  s['money'][i]+=0
   s['cool'][i]=[max(0,c-dt) for c in s['cool'][i]]
  s['sunclock']-=dt
  if s['sunclock']<=0:
   s['sunclock']=5
   s['suns'].append(dict(id=secrets.token_hex(6),x=random.uniform(.3,8.5),row=random.randrange(5),age=0,fall=True))
+ s['brainclock']-=dt
+ if s['brainclock']<=0:
+  s['brainclock']=5
+  s['brains'].append(dict(id=secrets.token_hex(6),x=random.uniform(.3,8.5),row=random.randrange(5),age=0,fall=True))
+ for brain in s['brains']:brain['age']+=dt
+ s['brains']=[v for v in s['brains'] if v['age']<15]
  for p in s['p']:
   if p['k']==1:
    p['sunclock']=p.get('sunclock',8)-dt
@@ -67,7 +73,7 @@ class H(BaseHTTPRequestHandler):
     action=a.get('action');code=a.get('code','').upper()
     if action=='create':
      code=secrets.token_hex(3).upper();token=secrets.token_hex(16)
-     rooms[code]=dict(tokens=[token],ready=False,winner=None,money=[250,250],cool=[[0]*8,[0]*8],p=[],z=[],shots=[],suns=[],sunclock=2,elapsed=0,last=time.monotonic())
+     rooms[code]=dict(tokens=[token],ready=False,winner=None,money=[250,250],cool=[[0]*8,[0]*8],p=[],z=[],shots=[],suns=[],sunclock=2,brains=[],brainclock=2,elapsed=0,last=time.monotonic())
      return self.send(dict(code=code,side=0,token=token))
     s=rooms.get(code)
     if not s:return self.send({'error':'Комната не найдена'})
@@ -80,6 +86,9 @@ class H(BaseHTTPRequestHandler):
     if action=='collect' and side==0 and s['ready'] and not s['winner']:
      sun=next((v for v in s['suns'] if v['id']==a.get('id')),None)
      if sun:s['suns'].remove(sun);s['money'][0]+=25
+    if action=='collect' and side==1 and s['ready'] and not s['winner']:
+     brain=next((v for v in s['brains'] if v['id']==a.get('id')),None)
+     if brain:s['brains'].remove(brain);s['money'][1]+=25
     if action=='place':
      k,x,row=map(int,[a['k'],a['x'],a['row']])
      if not s['ready'] or s['winner'] or not(0<=k<8 and 0<=x<9 and 0<=row<5):return self.send({'error':'Нельзя поставить'})
@@ -87,7 +96,7 @@ class H(BaseHTTPRequestHandler):
      if side==0 and any(p['x']==x and p['row']==row for p in s['p']):return self.send({'error':'Клетка занята'})
      s['money'][side]-=cost[side][k];s['cool'][side][k]=3
      s['z' if side else 'p'].append(dict(k=k,x=8.8 if side else x,row=row,hp=hp[side][k]))
-    return self.send(dict(ready=s['ready'],winner=s['winner'],money=list(map(int,s['money'])),cd=s['cool'][side],p=s['p'],z=s['z'],shots=s['shots'],suns=s['suns'],time=int(s['elapsed'])))
+    return self.send(dict(ready=s['ready'],winner=s['winner'],money=list(map(int,s['money'])),cd=s['cool'][side],p=s['p'],z=s['z'],shots=s['shots'],suns=s['suns'],brains=s['brains'],time=int(s['elapsed'])))
   except Exception:self.send({'error':'Ошибка запроса'})
 threading.Thread(target=loop,daemon=True).start()
 ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT',10000))),H).serve_forever()
